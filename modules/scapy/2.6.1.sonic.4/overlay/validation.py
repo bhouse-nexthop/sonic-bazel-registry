@@ -1,4 +1,4 @@
-"""Validate the exact installed wheel and upstream's native Linux test contract."""
+"""Validate the exact installed wheel against a native setuptools reference."""
 import argparse
 import email.parser
 import hashlib
@@ -101,6 +101,8 @@ import json
 import sys
 from unittest import mock
 import scapy
+import scapy.main
+import scapy.utils
 from scapy.layers.inet import IP, UDP
 from scapy.layers.inet6 import IPv6
 from scapy.packet import Raw
@@ -108,6 +110,14 @@ from scapy.sendrecv import AsyncSniffer
 root = Path(sys.argv[1]).resolve()
 assert Path(scapy.__file__).resolve().is_relative_to(root)
 assert scapy.VERSION == scapy.__version__ == importlib.metadata.version("scapy") == "2.6.1.dev0"
+# SONiC's security patches remove pickle-based persistence. The reference wheel
+# is built from the same patched source, so check the removal directly.
+removed = {"scapy.main": ["save_session", "load_session", "update_session"],
+           "scapy.utils": ["export_object", "import_object", "save_object", "load_object"]}
+for module in (scapy.main, scapy.utils):
+    present = [name for name in removed[module.__name__] if hasattr(module, name)]
+    assert not present, (module.__name__, present)
+    assert "import pickle" not in Path(module.__file__).read_text(), module.__name__
 for packet in (IP(src="192.0.2.1", dst="192.0.2.2") / UDP(sport=42, dport=43) / Raw(b"SONiC"),
                IPv6(src="2001:db8::1", dst="2001:db8::2") / UDP(sport=42, dport=43) / Raw(b"SONiC")):
     decoded = packet.__class__(bytes(packet))
@@ -134,7 +144,8 @@ for interfaces in (["first", "missing", "last"], {"first": "one", "missing": "tw
     AsyncSniffer()._run(iface=interfaces, L2socket=Socket, timeout=0.02)
     assert closed == ["first", "last"], closed
 print(json.dumps({"status": "passed", "version": scapy.VERSION,
-                  "installed_owner": True, "packet_roundtrips": ["IPv4", "IPv6"],
+                  "installed_owner": True, "removed_persistence_apis": removed,
+                  "packet_roundtrips": ["IPv4", "IPv6"],
                   "async_sniffer_open_and_close_failures": ["list", "dict"]}))
 '''
 
@@ -178,46 +189,10 @@ def wheel_test(wheel, source, root, receipts):
         "metadata_format_differences": differences, "installed_checks": output}, indent=2) + "\n")
 
 
-def upstream_test(wheel, source, root, receipts):
-    site, _ = install_wheel(wheel, root / "installed")
-    for name in ("test", ".config"):
-        shutil.copytree(source / name, site / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for name in ("tls_nss_example.keys.txt", "tls_nss_example.pcap"):
-        relative = Path("doc/notebooks/tls/raw_data") / name
-        (site / relative).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source / relative, site / relative)
-    # Match the upstream package-maintainer simple mode, adding its independent
-    # netaccess tag because this acceptance does not contact external hosts.
-    excluded = ["netaccess", "libpcap", "samba", "tcpdump", "wireshark", "tshark", "ci_only", "vcan_socket",
-                "automotive_comm", "scanner"]
-    command = [sys.executable, "-m", "scapy.tools.UTscapy", "-c", "test/configs/linux.utsc", "-N", "-b",
-               "-f", "xUnit", "-o", str(receipts / "upstream-xunit.xml")]
-    for tag in excluded:
-        command += ["-K", tag]
-    env = isolated_environment(site)
-    # The upstream interactive tests need writable XDG state before importing
-    # Scapy. Keep it in this acceptance run, without changing the worker HOME.
-    for key, name in (("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache")):
-        directory = root / name
-        directory.mkdir(mode=0o700)
-        env[key] = str(directory)
-    log = execute(command, cwd=site, env=env, timeout=1500)
-    (receipts / "upstream.log").write_text(log)
-    # Keep upstream's original concatenated xUnit campaign fragments verbatim.
-    report = (receipts / "upstream-xunit.xml").read_text()
-    test_count = report.count("<testcase ")
-    require(test_count > 0 and "<error>" not in report, "upstream xUnit reports missing or failed tests")
-    (receipts / "upstream-validation.json").write_text(json.dumps({"status": "passed",
-        "version": VERSION, "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
-        "tests": test_count, "campaigns": report.count("<testsuite>"),
-        "source_config": "test/configs/linux.utsc", "non_root": True,
-        "excluded_upstream_tags": excluded, "owner_imports": "installed wheel only",
-        "python": sys.version, "test_only_brotli": "1.2.0 (Python 3.13 wheel; original assertions unchanged)"}, indent=2) + "\n")
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("wheel", "upstream"))
+    parser.add_argument("mode", choices=("wheel",))
     parser.add_argument("wheel", type=Path)
     parser.add_argument("setup", type=Path)
     args = parser.parse_args()
@@ -226,7 +201,7 @@ def main():
     receipts = Path(os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR", tempfile.mkdtemp(prefix="scapy-receipts-")))
     receipts.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="scapy-acceptance-") as temporary:
-        (wheel_test if args.mode == "wheel" else upstream_test)(wheel, source, Path(temporary), receipts)
+        wheel_test(wheel, source, Path(temporary), receipts)
 
 
 if __name__ == "__main__":

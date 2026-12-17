@@ -1,19 +1,17 @@
 # Scapy for SONiC
 
-`scapy@2.6.1.sonic.2` builds the exact Scapy source selected by SONiC's
+This module builds the exact Scapy source selected by SONiC's
 `src/scapy` gitlink (`8e08cbf759de6709a5b4af6bea3655d293129bb4`).
 The module version describes the upstream 2.6.1 source integration. The wheel
 and installed Python distribution retain Make's explicit `2.6.1.dev0` version:
 `scapy-2.6.1.dev0-py3-none-any.whl`.
 
-The two selected SONiC patches preserve version discovery for a Git submodule
-and close all AsyncSniffer sockets after open/close errors. Their original
-authorship is retained and the registry lists them in application order.
-One test-only patch updates upstream’s obsolete .git-directory expectation to
-assert the retained SONiC submodule behavior. No production source bytes are
-changed by that test adaptation. A second test-only patch gives the native TLS
-server an ephemeral loopback port so it cannot conflict with earlier automaton
-fixtures; all original TLS handshake and shutdown assertions remain.
+From `2.6.1.sonic.4`, the patches are sonic-buildimage's Make series
+(`src/scapy.patch/series`), copied byte for byte with Make's file names and in
+Make's order. They preserve version discovery for a Git submodule, close all
+AsyncSniffer sockets after open/close errors, and remove Scapy's pickle-based
+object and session persistence. Earlier versions lacked the two persistence
+removals and carried test-only patches for `upstream_test`.
 No upstream Bazel support or compatible BCR/SONiC registry module existed at
 implementation time. This entry adds only the missing integration through
 `rules_python` 1.9.0 and the pinned upstream Python build frontend/backend; it
@@ -27,11 +25,8 @@ currently fed by Make's wheel. Image integration is separate work tracked by
 This producer addresses [issue #101](https://github.com/securely1g/sonic-buildimage/issues/101).
 It introduces no DEB targets and changes no Make recipe.
 
-The second registry revision carries forward the four patches from the first.
-In the native TLS tests the client now sends the second request once, and
-the server and client allow up to five seconds for the peer to respond.
-Both tests still check the HTTP response bodies and the server shutdown.
-[Upstream duplicate-request fix](https://github.com/secdev/scapy/commit/c5e9a5b0cd25f4d0bb87c3b208db342edea7da38) · [Upstream timeout fix](https://github.com/secdev/scapy/commit/49b03612d33d9d0d52300ab651e9a02e017de738).
+Update the patches by copying `src/scapy.patch` from sonic-buildimage, so
+the Make and Bazel wheels are built from the same patched source.
 
 ## Validation
 
@@ -42,17 +37,14 @@ The registry's independent AMD64 consumer builds the wheel and runs:
   legacy `setup.py bdist_wheel` reference built from declared source and tools. Install
   the result using the upstream `installer` library; execute the installed CLI,
   decode IPv4/IPv6 packets and exercise the actual patched AsyncSniffer cleanup.
-- `upstream_test`: run upstream's Linux UTscapy configuration against the
-  installed wheel under Python 3.13, without source-tree import fallback.
-  Root/network, optional libpcap, external packet tools and hardware/CI-service fixtures are
-  excluded by their upstream tags. The suite checks the SONiC submodule version behavior and requires both
-  response bodies in the native TLS tests.
+  Check that the persistence APIs removed by the security patches are absent,
+  because the reference is built from the same patched source.
 
-The build/test requirements lock includes the native Python build tools and
-upstream optional test dependencies; none enters the runtime wheel. Brotli
-1.2.0 supplies a Python 3.13 wheel, replacing upstream tox's older test-only
-constraint; all original assertions remain. Runtime Scapy has no mandatory
-third-party Python requirements. This candidate claims AMD64/Python 3.13 only.
+Like Make (`$(SCAPY)_TEST = n`), the module does not run Scapy's own test
+suite; upstream CI runs it. The requirements lock contains only the wheel
+build and validation tools, none of which enters the runtime wheel. Runtime
+Scapy has no mandatory third-party Python requirements. This candidate claims
+AMD64/Python 3.13 only.
 
 The source action runs `python -m build --wheel --no-isolation` with pinned
 frontend/backend packages, no package index access, Make's explicit version

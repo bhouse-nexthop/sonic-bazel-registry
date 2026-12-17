@@ -4,20 +4,17 @@
   "integrity": "sha256-ldTu4QUkuwemsLSDzL/vpJwk+Fc7Vw6VZr/O+NP5Uv4=",
   "patch_strip": 1,
   "patches": {
-    "0001-support-submodule-version-discovery.patch": "sha256-guyBAy/qFJfVulE0xdI3T8NYTt43iqYVz8VT1b3MVi0=",
-    "0002-close-async-sniffer-sockets.patch": "sha256-ZOFQ9CbmlkF+0gQXn7vBypmJGInzx4oKRppT61mnS7k=",
-    "0003-test-version-discovery-in-git-submodules.patch": "sha256-ArnlVd58r92cP/7/FIz/0XDlwI16tBDqb9n52pqA+t4=",
-    "0004-isolate-native-tls-test-server-port.patch": "sha256-pyAf+vWcY6LddNCgxCu8hUje6T9EJuTJIAOECZRzUq0=",
-    "0005-send-the-second-tls-request-once.patch": "sha256-bXDysyP7P8NxKycUrFHx5snM/siE8fAG0xwvFDYG6Sg=",
-    "0006-allow-five-seconds-for-tls-test-responses.patch": "sha256-Jq0zGrTMugJqNzaKpJUo1u5xuVCLLjmUXMQXiCn79FY=",
-    "0007-use-actual-temporary-directory-in-tftp-test.patch": "sha256-mfUAnnjs5Nr5AybhZffGAdSqCprS6yZAogZ/dNsi61I="
+    "0001-Fix-version-string-generation-when-scapy-is-a-submod.patch": "sha256-guyBAy/qFJfVulE0xdI3T8NYTt43iqYVz8VT1b3MVi0=",
+    "0004-Fix-fd-leak-in-worker-thread.patch": "sha256-ZOFQ9CbmlkF+0gQXn7vBypmJGInzx4oKRppT61mnS7k=",
+    "0005-Remove-object-saving-loading.patch": "sha256-fufpQbbskkpJmB3RSvKyQZ7W8ZqA4MZE3wAbfC6xlNs=",
+    "0006-Remove-unsafe-session-persistence.patch": "sha256-OYRLmqWJJmp/Zedlm8Frwulcy7D6Drll/IEVWNSr8mY="
   },
   "overlay": {
-    "BUILD.bazel": "sha256-Zqe/EtUv0+UaDGqU8S1P1M3Ly0D8x7XOjD1a2Ax/k28=",
+    "BUILD.bazel": "sha256-YVqkAdixgVlgVkbMLInxl/9uSWqfmcrH2nQzzCrUN6M=",
     "MODULE.bazel": "sha256-KlwVfS9lFt1dAmebnMgbpwY9gnvR6xQeD3JMDXVGJi4=",
     "build_wheel.py": "sha256-Gk8S9qoz6zt3/MbMM5NAyMJEmfueGoi2Zk/2sPDkda0=",
-    "requirements.in": "sha256-iPl3aiU8gxKaWgwD+fCI/ecwW3zgDrD0Ky8ROsH7rOo=",
-    "requirements_lock.txt": "sha256-/7pKn0FFvuRcET+ifLtYYOXKjSKA7H600PGDWuWRwUE=",
-    "validation.py": "sha256-lkJHUY3xpPUrHoNPk0AB5447PcHV+vZ107Tf1SOOXQY="
+    "requirements.in": "sha256-O7DoJYjltrGfH6ErMhCLsQW0dMHg+7tvPvLhCQskQKM=",
+    "requirements_lock.txt": "sha256-TeJApGvbyupPFBFMA6LJ0DED7sBFnhtxjlU3Vf8ftZ0=",
+    "validation.py": "sha256-q22kaWw9eeg+ltRwQesGQgMBFfDkt1GkuO/vCCVglTA="
   }
 }

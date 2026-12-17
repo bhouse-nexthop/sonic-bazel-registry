@@ -1,12 +1,6 @@
-# Validation tools and upstream test dependencies; not Scapy runtime requirements.
+# Wheel build and validation tools only; not Scapy runtime requirements.
 build==1.2.2.post1
 setuptools==80.9.0
 wheel==0.45.1
 installer==0.7.0
 packaging==25.0
-cryptography==44.0.3
-ipython==9.0.2
-python-can==4.5.0
-# Brotli 1.2.1 fixes CVE-2026-111497 and provides Python 3.13 wheels.
-brotli==1.2.1
-zstandard==0.23.0

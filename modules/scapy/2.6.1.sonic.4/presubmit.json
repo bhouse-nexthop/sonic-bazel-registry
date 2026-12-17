@@ -13,8 +13,7 @@
     "@scapy//:wheel"
   ],
   "test_targets": [
-    "@scapy//:wheel_test",
-    "@scapy//:upstream_test"
+    "@scapy//:wheel_test"
   ],
   "generated_module_overlay": true
 }

@@ -50,12 +50,8 @@ genrule(
 )
 
 filegroup(
-    name = "upstream_sources",
-    srcs = [
-        ":distribution_sources",
-        "doc/notebooks/tls/raw_data/tls_nss_example.keys.txt",
-        "doc/notebooks/tls/raw_data/tls_nss_example.pcap",
-    ] + glob(
+    name = "reference_sources",
+    srcs = [":distribution_sources"] + glob(
         ["test/**", ".config/**"],
         exclude = ["**/__pycache__/**", "**/*.pyc"],
     ),
@@ -66,33 +62,13 @@ py_test(
     srcs = ["validation.py"],
     main = "validation.py",
     args = ["wheel", "$(rootpath :wheel)", "$(rootpath setup.py)"],
-    data = [":wheel", ":upstream_sources", "setup.py"],
+    data = [":wheel", ":reference_sources", "setup.py"],
     python_version = "3.13",
     deps = [
         requirement("setuptools"),
         requirement("wheel"),
         requirement("installer"),
         requirement("packaging"),
-    ],
-)
-
-py_test(
-    name = "upstream_test",
-    srcs = ["validation.py"],
-    main = "validation.py",
-    args = ["upstream", "$(rootpath :wheel)", "$(rootpath setup.py)"],
-    data = [":wheel", ":upstream_sources", "setup.py"],
-    python_version = "3.13",
-    size = "large",
-    timeout = "long",
-    deps = [
-        requirement("installer"),
-        requirement("packaging"),
-        requirement("ipython"),
-        requirement("cryptography"),
-        requirement("python-can"),
-        requirement("brotli"),
-        requirement("zstandard"),
     ],
 )
 
