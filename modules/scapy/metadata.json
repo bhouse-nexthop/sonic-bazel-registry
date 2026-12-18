@@ -11,7 +11,8 @@
     "github:secdev/scapy"
   ],
   "versions": [
-    "2.6.1.sonic.3"
+    "2.6.1.sonic.3",
+    "2.6.1.sonic.4"
   ],
   "yanked_versions": {}
 }

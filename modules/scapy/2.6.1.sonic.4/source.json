@@ -1,0 +1,20 @@
+{
+  "url": "https://github.com/secdev/scapy/archive/8e08cbf759de6709a5b4af6bea3655d293129bb4.tar.gz",
+  "strip_prefix": "scapy-8e08cbf759de6709a5b4af6bea3655d293129bb4",
+  "integrity": "sha256-ldTu4QUkuwemsLSDzL/vpJwk+Fc7Vw6VZr/O+NP5Uv4=",
+  "patch_strip": 1,
+  "patches": {
+    "0001-Fix-version-string-generation-when-scapy-is-a-submod.patch": "sha256-guyBAy/qFJfVulE0xdI3T8NYTt43iqYVz8VT1b3MVi0=",
+    "0004-Fix-fd-leak-in-worker-thread.patch": "sha256-ZOFQ9CbmlkF+0gQXn7vBypmJGInzx4oKRppT61mnS7k=",
+    "0005-Remove-object-saving-loading.patch": "sha256-fufpQbbskkpJmB3RSvKyQZ7W8ZqA4MZE3wAbfC6xlNs=",
+    "0006-Remove-unsafe-session-persistence.patch": "sha256-OYRLmqWJJmp/Zedlm8Frwulcy7D6Drll/IEVWNSr8mY="
+  },
+  "overlay": {
+    "BUILD.bazel": "sha256-YVqkAdixgVlgVkbMLInxl/9uSWqfmcrH2nQzzCrUN6M=",
+    "MODULE.bazel": "sha256-KlwVfS9lFt1dAmebnMgbpwY9gnvR6xQeD3JMDXVGJi4=",
+    "build_wheel.py": "sha256-Gk8S9qoz6zt3/MbMM5NAyMJEmfueGoi2Zk/2sPDkda0=",
+    "requirements.in": "sha256-O7DoJYjltrGfH6ErMhCLsQW0dMHg+7tvPvLhCQskQKM=",
+    "requirements_lock.txt": "sha256-TeJApGvbyupPFBFMA6LJ0DED7sBFnhtxjlU3Vf8ftZ0=",
+    "validation.py": "sha256-q22kaWw9eeg+ltRwQesGQgMBFfDkt1GkuO/vCCVglTA="
+  }
+}
