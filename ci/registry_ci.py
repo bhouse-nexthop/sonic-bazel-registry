@@ -50,9 +50,8 @@ _ORIGIN_SPEC = importlib.util.spec_from_file_location("registry_source_origin", 
 assert _ORIGIN_SPEC is not None and _ORIGIN_SPEC.loader is not None
 source_origin = importlib.util.module_from_spec(_ORIGIN_SPEC)
 _ORIGIN_SPEC.loader.exec_module(source_origin)
-P4_MODULES = {"p4c", "p4lang-bmv2", "sonic-dash", "sonic-pins"}
 RUNNERS = {
-    "amd64": ["self-hosted", "Linux", "X64", "debian-trixie-container"],
+    "amd64": ["ubuntu-24.04"],
     "arm64": ["ubuntu-24.04-arm"],
 }
 FIPS_CROSS_VERSION = "0.0.6-18a778db501d455f8a1b6d1e3ef8e17121661177"
@@ -693,15 +692,6 @@ def check_version_policy(root: Path, published: str, head: str,
     return published_entries, aligned_entries
 
 
-def module_runner(module: str, execution_architecture: str, p4_runner_profile: str) -> list[str]:
-    """Choose capacity after the target's native/cross route has been determined."""
-    # Compiling the collector's DataDog API client exceeds the standard 6 GiB slot.
-    large = module == "otelcol-contrib" or (module in P4_MODULES and p4_runner_profile == "large")
-    if large and execution_architecture == "amd64":
-        return ["self-hosted", "Linux", "X64", "debian-trixie-container-large"]
-    return RUNNERS[execution_architecture]
-
-
 def added_cross_toolchain_versions(root: Path, base: str, head: str) -> set[str] | None:
     """Recognize additions to the version set with all other Python unchanged."""
     trees = []
@@ -739,8 +729,7 @@ def added_cross_toolchain_versions(root: Path, base: str, head: str) -> set[str]
 
 def plan(root: Path, base: str | None, head: str | None, all_versions: bool = False,
          latest_versions: bool = False, published: str | None = None,
-         push: bool = False, p4_runner_profile: str = "large") -> dict:
-    require(p4_runner_profile in ("standard", "large"), "Invalid P4 runner profile")
+         push: bool = False) -> dict:
     require(not (all_versions and latest_versions), "Choose either --all or --latest")
     require(not ((all_versions or latest_versions) and base),
             "Do not combine --all/--latest with --base")
@@ -835,8 +824,8 @@ def plan(root: Path, base: str | None, head: str | None, all_versions: bool = Fa
         config = validate_entry(root, module, version)
         for architecture in config["architectures"]:
             include.append({"module": module, "version": version, "architecture": architecture,
-                            "execution_architecture": "amd64", "cross_compile": architecture == "arm64",
-                            "runner": module_runner(module, "amd64", p4_runner_profile)})
+                            "execution_architecture": architecture, "cross_compile": False,
+                            "runner": RUNNERS[architecture]})
     return {"include": include}
 
 
@@ -2281,8 +2270,6 @@ def main() -> None:
                        help="test every configured version, including historical versions")
     scope.add_argument("--latest", action="store_true", dest="latest_versions",
                        help="test latest non-yanked versions and explicit additional presubmits")
-    planner.add_argument("--p4-runner-profile", choices=("standard", "large"), default="large",
-                         help="AMD64 execution pool for P4C, BMv2, DASH and PINS")
     planner.add_argument("--output", required=True, type=Path)
     synchronizer = subparsers.add_parser("sync-module", help="generate or check an opted-in MODULE overlay")
     synchronizer.add_argument("--module", required=True)
@@ -2311,7 +2298,7 @@ def main() -> None:
     try:
         if args.command == "plan":
             result = plan(ROOT, args.base, args.head, args.all_versions, args.latest_versions,
-                          published=args.published, push=args.push, p4_runner_profile=args.p4_runner_profile)
+                          published=args.published, push=args.push)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, separators=(",", ":")))
