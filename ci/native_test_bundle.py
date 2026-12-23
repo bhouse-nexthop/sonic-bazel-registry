@@ -16,6 +16,11 @@ import tarfile
 import tempfile
 
 
+# sonic-build-infra's cc_test wrapper prepares the target's libraries with the
+# Python in this execution-platform tool bundle.
+BUILD_TOOL_RUNTIME = "foreign_runtime_amd64"
+
+
 def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, indent=2) + "\n")
 
@@ -59,6 +64,15 @@ def mirrored_path(root: Path, original: Path) -> Path:
     return root / original.relative_to("/")
 
 
+def stage_build_tool_runtime(source: Path, root: Path, python: Path) -> None:
+    """Keep only Python, so a test that needs another AMD64 tool fails on its missing file."""
+    destination = mirrored_path(root, source)
+    (destination / "bin").mkdir(parents=True)
+    shutil.copy2(source / "toolchain.json", destination)
+    launcher = destination / "bin/python3"
+    launcher.symlink_to(os.path.relpath(mirrored_path(root, python) / "bin/python3", launcher.parent))
+
+
 def stage_runfile(source: Path, root: Path, allowed: list[Path], runtimes: dict[Path, Path],
                   runtime_repositories: dict[str, Path], staged: set[Path]) -> None:
     """Preserve symlink relationships so launchers and ELF RUNPATHs still work."""
@@ -89,6 +103,10 @@ def stage_runfile(source: Path, root: Path, allowed: list[Path], runtimes: dict[
                 raise ValueError(f"Conflicting relocated runfile: {source}")
         else:
             destination.symlink_to(os.path.relpath(replacement, destination.parent))
+    elif source.is_dir() and source.name == BUILD_TOOL_RUNTIME:
+        if not runtimes:
+            raise ValueError(f"No ARM Python to replace the one in {source}")
+        stage_build_tool_runtime(source, root, next(iter(runtimes.values())))
     elif source.is_dir():
         destination.mkdir(exist_ok=True)
         for child in source.iterdir():

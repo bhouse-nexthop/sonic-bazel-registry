@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -118,6 +119,30 @@ exit "$3"
         runtime = bundle.mirrored_path(restored / "files", runtime_runfiles)
         self.assertEqual((runtime / target_module.name).read_bytes(), b"target fixture")
         self.assertFalse((runtime / host_module.name).exists())
+
+    def test_build_tool_python_runs_the_targets_interpreter(self):
+        amd64 = self.build / "host-python"
+        arm64 = self.build / "target-python"
+        tools = self.build / "exec-bin" / bundle.BUILD_TOOL_RUNTIME
+        for directory in (amd64, arm64 / "bin", tools / "bin"):
+            directory.mkdir(parents=True)
+        python = arm64 / "bin/python3"
+        python.write_text('#!/bin/sh\nprintf "target:%s\\n" "$@"\n')
+        python.chmod(0o755)
+        (tools / "toolchain.json").write_text("{}")
+        for name in ("python3", "patch"):
+            (tools / "bin" / name).write_bytes(b"host fixture, never needed by the ARM process")
+        (self.runfiles / tools.name).symlink_to(tools)
+        self.export(mappings=[{"destination": str(amd64), "source": str(arm64),
+                               "native_repository": "host-python", "native": {}}])
+        restored = self.root / "restored"
+        with tarfile.open(self.archive) as archive:
+            archive.extractall(restored, filter="data")
+        runtime = bundle.mirrored_path(restored / "files", self.runfiles / tools.name).resolve()
+        self.assertEqual(subprocess.check_output([runtime / "bin/python3", "one argument"], text=True),
+                         "target:one argument\n")
+        self.assertTrue((runtime / "toolchain.json").is_file())
+        self.assertFalse((runtime / "bin/patch").exists())
 
     def test_native_process_failure_makes_validation_fail(self):
         self.export(exit_code="19")
