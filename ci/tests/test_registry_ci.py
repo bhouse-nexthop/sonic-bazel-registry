@@ -2267,6 +2267,15 @@ class Arm64RoutingTests(FixtureTestCase):
                     self.assertIs(row["cross_compile"], False, row)
         self.assertEqual(self.git("status", "--porcelain"), "")
 
+    def test_cross_built_modules_build_arm64_on_the_amd64_runner(self):
+        self.arm_entry("sonic-fips", "1.0.0")
+        head = self.commit("add a cross-built module")
+        rows = registry_ci.plan(self.root, None, head, published=head, latest_versions=True)["include"]
+        routes = {row["architecture"]: (row["execution_architecture"], row["cross_compile"], row["runner"])
+                  for row in rows if row["module"] == "sonic-fips"}
+        self.assertEqual(routes, {"amd64": ("amd64", False, registry_ci.RUNNERS["amd64"]),
+                                  "arm64": ("amd64", True, registry_ci.RUNNERS["amd64"])})
+
     def test_bmv2_cross_package_inspection_gets_a_longer_moderate_timeout(self):
         for module, cross, flags, expected in (
             ("p4lang-bmv2", True, [], ["--test_timeout=180,2700,2700,7200"]),
@@ -2305,7 +2314,7 @@ class WorkflowMatrixTests(unittest.TestCase):
     def setUp(self):
         self.workflow = (registry_ci.ROOT / ".github/workflows/registry-ci.yml").read_text()
 
-    def test_plan_preserves_native_routes_and_rejects_others(self):
+    def test_plan_preserves_supported_routes_and_rejects_others(self):
         script = self.workflow.split("          python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
         script = "\n".join(line[10:] for line in script.splitlines())
         amd = {"module": "alpha", "version": "1.0.0", "architecture": "amd64",
@@ -2315,12 +2324,14 @@ class WorkflowMatrixTests(unittest.TestCase):
         second_amd = {**amd, "module": "beta"}
         self_hosted = {**amd, "runner": ["self-hosted", "Linux", "X64", "debian-trixie-container"]}
         cross = {**second_amd, "architecture": "arm64", "cross_compile": True}
+        supported_cross = {**cross, "module": "sonic-fips"}
         cases = [([], True), ([amd], True), ([arm], True), ([amd, second_amd, arm], True),
+                               ([supported_cross], True), ([{**arm, "module": "sonic-fips"}], False),
                                ([cross], False), ([self_hosted], False),
                                ([{**arm, "architecture": "armhf"}], False),
                                ([{**arm, "cross_compile": True}], False),
-                               ([{**cross, "cross_compile": "true"}], False),
-                               ([{**cross, "runner": registry_ci.RUNNERS["arm64"]}], False),
+                               ([{**supported_cross, "cross_compile": "true"}], False),
+                               ([{**supported_cross, "runner": registry_ci.RUNNERS["arm64"]}], False),
                                ([{**amd, "cross_compile": True}], False), ([arm, arm], False)]
         for size in (256, 257, 379, 512, 513):
             cases.append(([{**amd, "version": str(i)} for i in range(size)], size <= 512))
@@ -2538,13 +2549,14 @@ class TestContainerTests(unittest.TestCase):
 
     def test_workflow_passes_native_and_cross_execution_inputs_without_changing_target(self):
         workflow = (registry_ci.ROOT / ".github/workflows/registry-module.yml").read_text()
-        expression = next(line.split("container: ", 1)[1] for line in workflow.splitlines()
-                          if line.strip().startswith("container: "))
+        expression = next(line.split("image: ", 1)[1] for line in workflow.splitlines()
+                          if line.strip().startswith("image: "))
         selection = re.fullmatch(
             r"\$\{\{ !contains\(fromJSON\(inputs\.runner\), 'self-hosted'\) && '(\S+@sha256:[0-9a-f]{64})' \|\| '' \}\}",
             expression)
         self.assertIsNotNone(selection)
         self.assertIn("TEST_CONTAINER_IMAGE: " + expression, workflow)
+        self.assertIn("      options: --init\n", workflow)
         self.assertIn("if: ${{ !contains(fromJSON(inputs.runner), 'self-hosted') }}", workflow)
         timeout_modules = re.search(
             r"contains\(fromJSON\('(\[[^\]]+\])'\), inputs\.module\) && 360 \|\|", workflow)
@@ -2555,6 +2567,7 @@ class TestContainerTests(unittest.TestCase):
         self.assertRegex(workflow, r"cross_compile:\n\s+type: boolean\n\s+default: false")
         for architecture, execution, cross, self_hosted in (
                 ("amd64", "amd64", False, False), ("arm64", "arm64", False, False),
+                ("arm64", "amd64", True, False),
                 ("amd64", "amd64", False, True), ("arm64", "amd64", True, True)):
             with self.subTest(architecture=architecture, cross=cross, self_hosted=self_hosted), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
@@ -2594,8 +2607,9 @@ class TestContainerTests(unittest.TestCase):
                                   "--bazel-build-arg=--repo_env=REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt"]
                                  if self_hosted else ["--bazel-build-arg=--discard_analysis_cache"])
                 self.assertEqual("--cross-compile" in arguments, cross)
-                self.assertEqual("--test-executor" in arguments, cross)
-                if cross:
+                self.assertEqual("--test-executor" in arguments, cross and self_hosted)
+                self.assertEqual("--native-test-directory" in arguments, cross and not self_hosted)
+                if cross and self_hosted:
                     self.assertEqual(arguments[arguments.index("--test-executor") + 1], environment["ARM_TEST_EXECUTOR"])
                 self.assertEqual(arguments[arguments.index("--work-dir") + 1], str(root / "runner temp/registry-ci"))
                 if self_hosted:

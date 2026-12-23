@@ -59,6 +59,9 @@ RUNNERS = {
     "amd64": ["ubuntu-24.04"],
     "arm64": ["ubuntu-24.04-arm"],
 }
+# ARM64 targets built on AMD64, with their tests run on a native ARM64 runner.
+# sonic-fips needs build tools that sonic-build-infra only provides for AMD64.
+CROSS_BUILT_MODULES = {"rules_distroless", "sonic-fips"}
 FIPS_CROSS_VERSION = "0.0.6-18a778db501d455f8a1b6d1e3ef8e17121661177"
 FIPS_CROSS_VERSIONS = {FIPS_CROSS_VERSION, "0.0.6-1a8daf8dd8a3ad54de0e91a55b46fd5bbd206763"}
 
@@ -828,9 +831,11 @@ def plan(root: Path, base: str | None, head: str | None, all_versions: bool = Fa
     for module, version in sorted(selected):
         config = validate_entry(root, module, version)
         for architecture in config["architectures"]:
+            cross_compile = architecture == "arm64" and module in CROSS_BUILT_MODULES
+            execution_architecture = "amd64" if cross_compile else architecture
             include.append({"module": module, "version": version, "architecture": architecture,
-                            "execution_architecture": architecture, "cross_compile": False,
-                            "runner": RUNNERS[architecture]})
+                            "execution_architecture": execution_architecture, "cross_compile": cross_compile,
+                            "runner": RUNNERS[execution_architecture]})
     return {"include": include}
 
 
@@ -1972,8 +1977,8 @@ def run(root: Path, module: str, version: str, architecture: str,
     require(not cross_compile or architecture == "arm64", "Cross compilation supports ARM64 targets on AMD64")
     require(cross_compile or test_executor is None, "A test executor requires explicit cross compilation")
     if native_test_directory is not None:
-        require(cross_compile and module == "rules_distroless" and test_executor is None,
-                "Native test export is supported for rules_distroless ARM64 cross builds")
+        require(cross_compile and module in CROSS_BUILT_MODULES and test_executor is None,
+                f"Native test export supports ARM64 cross builds of {', '.join(sorted(CROSS_BUILT_MODULES))}")
         require(not config.get("test_runtime_preparation"),
                 "Native test export does not support registry-managed test runtime installation")
         native_test_directory = native_test_directory.resolve()

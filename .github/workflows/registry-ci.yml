@@ -127,14 +127,15 @@ jobs:
           import sys
 
           sys.path.insert(0, str(Path(os.environ["GITHUB_WORKSPACE"]) / "ci"))
-          from registry_ci import RUNNERS
+          from registry_ci import CROSS_BUILT_MODULES, RUNNERS
 
           matrix = json.loads(Path("plan.json").read_text())
-          routes = {("amd64", "amd64", False), ("arm64", "arm64", False)}
+          routes = {("amd64", "amd64", False), ("arm64", "arm64", False), ("arm64", "amd64", True)}
           identities = set()
           for job in matrix["include"]:
               route = (job.get("architecture"), job.get("execution_architecture"), job.get("cross_compile"))
               if (type(job.get("cross_compile")) is not bool or route not in routes
+                      or job["cross_compile"] != (route[0] == "arm64" and job["module"] in CROSS_BUILT_MODULES)
                       or job.get("runner") != RUNNERS[route[1]]):
                   raise SystemExit("Unsupported execution route in validation plan")
               identity = (job["module"], job["version"], job["architecture"])
